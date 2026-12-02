@@ -389,6 +389,9 @@ public partial class MainWindow : Window
 
     private static string FormatBatchSummary(IReadOnlyList<PredictionResult> results, int errorCount)
     {
+        if (results.Count == 0)
+            return $"Hiçbir görüntü sınıflandırılamadı · hatalı dosya: {errorCount}";
+
         var text = $"{results.Count} görüntü sınıflandırıldı";
         var labeled = results.Where(r => r.IsCorrect is not null).ToList();
         if (labeled.Count > 0)
