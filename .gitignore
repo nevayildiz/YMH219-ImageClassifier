@@ -1,0 +1,29 @@
+# Derleme çıktıları
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+out/
+publish/
+
+# IDE klasörleri
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.DotSettings.user
+
+# NuGet
+*.nupkg
+packages/
+
+# İşletim sistemi
+.DS_Store
+Thumbs.db
+
+# Python önbelleği (tools/generate_dataset.py)
+__pycache__/
+
+# Toplu tahmin çıktıları
+*.csv

@@ -1,0 +1,9 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ImageClassifier.Views.MainWindow"
+        Title="YMH219 Görüntü Sınıflandırma"
+        Width="1180" Height="760" MinWidth="980" MinHeight="620"
+        WindowStartupLocation="CenterScreen">
+    <TextBlock Text="ML.NET Görüntü Sınıflandırma" HorizontalAlignment="Center" VerticalAlignment="Center"
+               FontSize="22" />
+</Window>
