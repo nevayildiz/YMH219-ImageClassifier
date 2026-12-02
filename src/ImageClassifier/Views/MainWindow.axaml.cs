@@ -1,3 +1,4 @@
+using System.Text;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -15,11 +16,18 @@ public partial class MainWindow : Window
     private string? _datasetFolder = AppPaths.FindBundledDataset("train");
     private string? _currentImagePath;
     private Bitmap? _currentBitmap;
+    private List<PredictionResult> _batchResults = new();
     private bool _busy;
 
     public MainWindow()
     {
         InitializeComponent();
+
+        BatchList.SelectionChanged += (_, _) =>
+        {
+            if (BatchList.SelectedItem is PredictionResult result && ShowImage(result.FilePath))
+                ShowResult(result);
+        };
 
         UpdateDatasetText();
         LoadSavedModel();
@@ -280,6 +288,162 @@ public partial class MainWindow : Window
     }
 
     // =====================================================================
+    // Toplu tahmin ve CSV'ye kaydetme
+    // =====================================================================
+
+    private async void OnBatchClick(object? sender, RoutedEventArgs e)
+    {
+        HideMessage();
+        if (!_classifier.IsReady)
+        {
+            ShowMessage("Model yüklü değil; önce \"Modeli Eğit\"e basın.", isError: true);
+            return;
+        }
+
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Tahmin edilecek görüntülerin klasörünü seç",
+            AllowMultiple = false
+        });
+        if (folders.Count == 0) return;
+
+        var folder = folders[0].TryGetLocalPath();
+        if (folder is null)
+        {
+            ShowMessage("Seçilen klasöre erişilemedi.", isError: true);
+            return;
+        }
+
+        List<string> files;
+        try
+        {
+            files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                .Where(AppPaths.IsImageFile)
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Klasör okunamadı: {ex.Message}", isError: true);
+            return;
+        }
+
+        if (files.Count == 0)
+        {
+            ShowMessage("Seçilen klasörde (alt klasörler dahil) resim dosyası bulunamadı.", isError: true);
+            return;
+        }
+
+        SetBusy(true);
+        BatchProgress.Value = 0;
+        BatchProgress.IsVisible = true;
+        var knownLabels = _classifier.Labels.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        IProgress<int> progress = new Progress<int>(done =>
+        {
+            BatchProgress.Value = done * 100.0 / files.Count;
+            BatchSummaryText.Text = $"İşleniyor... {done}/{files.Count}";
+        });
+
+        try
+        {
+            var (results, errors) = await Task.Run(() =>
+            {
+                var list = new List<PredictionResult>();
+                var failed = new List<string>();
+                for (var i = 0; i < files.Count; i++)
+                {
+                    try
+                    {
+                        var result = _classifier.Predict(files[i]);
+                        // Görüntü bir kategori adlı klasördeyse (ör. test/kare/...) gerçek etiket odur.
+                        var parent = Path.GetFileName(Path.GetDirectoryName(files[i])) ?? string.Empty;
+                        list.Add(knownLabels.Contains(parent) ? result with { ActualLabel = parent } : result);
+                    }
+                    catch (ClassifierException ex)
+                    {
+                        failed.Add(ex.Message);
+                    }
+                    progress.Report(i + 1);
+                }
+                return (list, failed);
+            });
+
+            _batchResults = results;
+            BatchList.ItemsSource = results;
+            BatchSummaryText.Text = FormatBatchSummary(results, errors.Count);
+            if (errors.Count > 0)
+                ShowMessage($"{errors.Count} dosya işlenemedi. İlki: {errors[0]}", isError: true);
+            else
+                ShowMessage($"{results.Count} görüntü sınıflandırıldı.", isError: false);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Toplu tahmin sırasında beklenmeyen hata: {ex.Message}", isError: true);
+        }
+        finally
+        {
+            BatchProgress.IsVisible = false;
+            SetBusy(false);
+        }
+    }
+
+    private static string FormatBatchSummary(IReadOnlyList<PredictionResult> results, int errorCount)
+    {
+        var text = $"{results.Count} görüntü sınıflandırıldı";
+        var labeled = results.Where(r => r.IsCorrect is not null).ToList();
+        if (labeled.Count > 0)
+        {
+            var correct = labeled.Count(r => r.IsCorrect == true);
+            text += $" · doğru: {correct}/{labeled.Count} (%{correct * 100.0 / labeled.Count:0.0})";
+        }
+        var perLabel = results.GroupBy(r => r.Label).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}");
+        text += Environment.NewLine + "Tahmin dağılımı: " + string.Join(", ", perLabel);
+        if (errorCount > 0) text += $" · hatalı dosya: {errorCount}";
+        return text;
+    }
+
+    private async void OnSaveCsvClick(object? sender, RoutedEventArgs e)
+    {
+        HideMessage();
+        if (_batchResults.Count == 0)
+        {
+            ShowMessage("Kaydedilecek sonuç yok; önce \"Klasörü Tahmin Et\" ile toplu tahmin yapın.", isError: true);
+            return;
+        }
+
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Tahmin sonuçlarını kaydet",
+            SuggestedFileName = $"tahminler_{DateTime.Now:yyyyMMdd_HHmm}.csv",
+            DefaultExtension = "csv",
+            FileTypeChoices = new[] { new FilePickerFileType("CSV dosyası") { Patterns = new[] { "*.csv" } } }
+        });
+        if (file is null) return;
+
+        try
+        {
+            var csv = CsvExporter.Build(_batchResults, _classifier.Labels);
+            var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true); // BOM: Excel Türkçe karakterleri doğru açar.
+            var localPath = file.TryGetLocalPath();
+            if (localPath is not null)
+            {
+                await File.WriteAllTextAsync(localPath, csv, encoding);
+            }
+            else
+            {
+                await using var stream = await file.OpenWriteAsync();
+                await using var writer = new StreamWriter(stream, encoding);
+                await writer.WriteAsync(csv);
+            }
+            ShowMessage($"{_batchResults.Count} sonuç kaydedildi: {localPath ?? file.Name}", isError: false);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Dosya kaydedilemedi: {ex.Message}", isError: true);
+        }
+    }
+
+    // =====================================================================
     // Arayüz yardımcıları
     // =====================================================================
 
@@ -298,6 +462,9 @@ public partial class MainWindow : Window
         TrainButton.IsEnabled = !_busy && _datasetFolder is not null;
         OpenModelButton.IsEnabled = !_busy;
         OpenImageButton.IsEnabled = !_busy;
+        BatchButton.IsEnabled = !_busy && _classifier.IsReady;
+        SaveCsvButton.IsEnabled = !_busy && _batchResults.Count > 0;
+        BatchList.IsEnabled = !_busy;
 
         if (_classifier.IsReady)
         {

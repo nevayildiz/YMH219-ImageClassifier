@@ -91,6 +91,26 @@
                         </ItemsControl>
                     </StackPanel>
                 </Border>
+
+                <!-- Toplu tahmin -->
+                <Border Classes="card">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="section" Text="Toplu Tahmin" />
+                        <TextBlock Name="BatchSummaryText" Classes="hint"
+                                   Text="&quot;Klasörü Tahmin Et&quot; ile bir klasördeki tüm görüntüler sınıflandırılır. Alt klasör adı bir kategoriyse sonuç doğru/yanlış olarak işaretlenir." />
+                        <ProgressBar Name="BatchProgress" Minimum="0" Maximum="100" IsVisible="False" />
+                        <Border BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Background="White">
+                            <ListBox Name="BatchList" Height="200" Background="Transparent" FontSize="12">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="m:PredictionResult">
+                                        <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+                        <TextBlock Classes="hint" Text="Listeden bir satır seçince görüntü ve olasılıkları gösterilir." />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
 
@@ -106,9 +126,13 @@
                 </Panel>
             </Border>
 
-            <Grid Grid.Row="1" Name="ActionsBar" ColumnDefinitions="Auto,*" Margin="0,10,0,0">
+            <Grid Grid.Row="1" Name="ActionsBar" ColumnDefinitions="Auto,Auto,Auto,*" Margin="0,10,0,0">
                 <Button Name="OpenImageButton" Content="Görüntü Seç" Click="OnOpenImageClick" />
-                <TextBlock Grid.Column="1" Name="InfoText" HorizontalAlignment="Right" VerticalAlignment="Center"
+                <Button Grid.Column="1" Name="BatchButton" Content="Klasörü Tahmin Et" Margin="6,0,0,0"
+                        Click="OnBatchClick" />
+                <Button Grid.Column="2" Name="SaveCsvButton" Content="Sonuçları Kaydet (CSV)" Margin="6,0,0,0"
+                        Click="OnSaveCsvClick" />
+                <TextBlock Grid.Column="3" Name="InfoText" HorizontalAlignment="Right" VerticalAlignment="Center"
                            FontSize="12" Foreground="#666" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
             </Grid>
         </Grid>
