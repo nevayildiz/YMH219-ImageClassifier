@@ -122,15 +122,18 @@ Veri setini yeniden üretmek için (isteğe bağlı): `python3 tools/generate_da
 
 ## Ekran Görüntüleri
 
-**Tahmin**: eğitimde kullanılmayan bir test görüntüsü, etiket, güven skoru ve tüm sınıfların olasılıkları.
+**Tahmin**: eğitimde kullanılmayan bir test görüntüsü (`dataset/test/daire`) için tahmin edilen etiket, güven skoru
+ve tüm sınıfların olasılıkları. Sağ üstte eğitim raporu (240 görüntü, doğrulama doğruluğu %100) görülüyor.
 
 ![Tahmin](docs/screenshots/tahmin.png)
 
-**Toplu tahmin**: `dataset/test` klasöründeki 45 görüntünün sınıflandırılması ve doğruluk özeti.
+**Toplu tahmin**: `dataset/test` klasöründeki 45 görüntünün tamamı doğru sınıflandırıldı (45/45). Listeden seçilen
+`kare_015.png` görüntüsü ve olasılıkları gösteriliyor.
 
 ![Toplu tahmin](docs/screenshots/toplu-tahmin.png)
 
-**Hata bildirimi**: resim olmayan bir dosya seçildiğinde uygulama kapanmadan anlaşılır bir mesaj gösterir.
+**Hata bildirimi**: içinde nesne olmayan tek renk bir resim seçildiğinde tahmin yapılmaz, uygulama kapanmadan
+anlaşılır bir mesaj gösterir. (Resim olmayan bir dosyada da "resim olarak açılamadı" mesajı çıkar.)
 
 ![Hata mesajı](docs/screenshots/hata-mesaji.png)
 
